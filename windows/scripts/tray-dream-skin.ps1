@@ -14,6 +14,7 @@ $StateRoot = Join-Path $env:LOCALAPPDATA 'CodexDreamSkin'
 $paths = $null
 $powershell = (Get-Command powershell.exe -ErrorAction Stop).Source
 $startScript = Join-Path $PSScriptRoot 'start-dream-skin.ps1'
+$loginScript = Join-Path $PSScriptRoot 'login-dream-skin.ps1'
 $restoreScript = Join-Path $PSScriptRoot 'restore-dream-skin.ps1'
 $checkUpdateScript = Join-Path $PSScriptRoot 'check-update.ps1'
 $startupShortcut = Join-Path ([Environment]::GetFolderPath('Startup')) 'Codex Dream Skin.lnk'
@@ -106,9 +107,9 @@ try {
     $shell = New-Object -ComObject WScript.Shell
     $shortcut = $shell.CreateShortcut($startupShortcut)
     $shortcut.TargetPath = $powershell
-    $shortcut.Arguments = "-NoProfile -STA -WindowStyle Hidden -ExecutionPolicy RemoteSigned -File `"$PSScriptRoot\tray-dream-skin.ps1`""
+    $shortcut.Arguments = "-NoProfile -STA -WindowStyle Hidden -ExecutionPolicy RemoteSigned -File `"$loginScript`" -Port $Port"
     $shortcut.WorkingDirectory = $SkillRoot
-    $shortcut.Description = 'Start Codex Dream Skin in the notification area'
+    $shortcut.Description = 'Start Codex with Dream Skin and open its notification-area controls'
     $shortcut.Save()
   }
 
@@ -277,11 +278,59 @@ try {
     $null = Add-DreamSkinTrayItem -Items $menu.Items -Text '打开 DreamSkin.cc' -Action {
       Start-Process -FilePath 'https://dreamskin.cc' | Out-Null
     }
+    $chromeMode = Get-DreamSkinChromeMode -StateRoot $StateRoot
+    $chromeMenu = [System.Windows.Forms.ToolStripMenuItem]::new('菜单背景')
+    foreach ($choice in @(
+      @{ Mode = 'left'; Text = '左侧连续背景' },
+      @{ Mode = 'full'; Text = '整条菜单栏背景' }
+    )) {
+      $targetMode = $choice.Mode
+      $targetText = $choice.Text
+      $modeAction = {
+        $null = Invoke-DreamSkinTrayThemeOperation -Action {
+          Set-DreamSkinChromeMode -Mode $targetMode -StateRoot $StateRoot
+        }
+        $notify.ShowBalloonTip(
+          1800,
+          'Codex Dream Skin',
+          "已切换：$targetText",
+          [System.Windows.Forms.ToolTipIcon]::Info
+        )
+      }.GetNewClosure()
+      $null = Add-DreamSkinTrayItem -Items $chromeMenu.DropDownItems -Text $targetText `
+        -Action $modeAction -Checked:($chromeMode -ceq $targetMode) `
+        -Enabled:($chromeMode -cne $targetMode)
+    }
+    [void]$menu.Items.Add($chromeMenu)
+    $homeMode = Get-DreamSkinHomeMode -StateRoot $StateRoot
+    $homeMenu = [System.Windows.Forms.ToolStripMenuItem]::new('首页样式')
+    foreach ($choice in @(
+      @{ Mode = 'clean'; Text = '简洁首页' },
+      @{ Mode = 'classic'; Text = '标题与建议卡' }
+    )) {
+      $targetMode = $choice.Mode
+      $targetText = $choice.Text
+      $modeAction = {
+        $null = Invoke-DreamSkinTrayThemeOperation -Action {
+          Set-DreamSkinHomeMode -Mode $targetMode -StateRoot $StateRoot
+        }
+        $notify.ShowBalloonTip(
+          1800,
+          'Codex Dream Skin',
+          "已切换：$targetText",
+          [System.Windows.Forms.ToolTipIcon]::Info
+        )
+      }.GetNewClosure()
+      $null = Add-DreamSkinTrayItem -Items $homeMenu.DropDownItems -Text $targetText `
+        -Action $modeAction -Checked:($homeMode -ceq $targetMode) `
+        -Enabled:($homeMode -cne $targetMode)
+    }
+    [void]$menu.Items.Add($homeMenu)
     $autoStartEnabled = Test-Path -LiteralPath $startupShortcut -PathType Leaf
     $autoStartAction = {
       Set-DreamSkinAutoStart -Enabled:(-not $autoStartEnabled)
     }.GetNewClosure()
-    $null = Add-DreamSkinTrayItem -Items $menu.Items -Text '登录时启动' `
+    $null = Add-DreamSkinTrayItem -Items $menu.Items -Text '登录时启动皮肤和 Codex' `
       -Action $autoStartAction -Checked $autoStartEnabled
     [void]$menu.Items.Add([System.Windows.Forms.ToolStripSeparator]::new())
     $null = Add-DreamSkinTrayItem -Items $menu.Items -Text '完全恢复 Codex' -Action {

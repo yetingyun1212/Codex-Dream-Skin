@@ -10,6 +10,30 @@ $temporaryRoot = Join-Path ([System.IO.Path]::GetTempPath()) "codex-dream-skin-t
 New-Item -ItemType Directory -Path $temporaryRoot | Out-Null
 
 try {
+  $chromeModeStateRoot = Join-Path $temporaryRoot 'chrome-mode-state'
+  if ((Get-DreamSkinChromeMode -StateRoot $chromeModeStateRoot) -cne 'left') {
+    throw 'The default menu background mode must be the continuous left block.'
+  }
+  $null = Set-DreamSkinChromeMode -Mode full -StateRoot $chromeModeStateRoot
+  if ((Get-DreamSkinChromeMode -StateRoot $chromeModeStateRoot) -cne 'full') {
+    throw 'The full menu background mode was not persisted.'
+  }
+  $null = Set-DreamSkinChromeMode -Mode left -StateRoot $chromeModeStateRoot
+  if ((Get-DreamSkinChromeMode -StateRoot $chromeModeStateRoot) -cne 'left') {
+    throw 'The continuous left menu background mode was not restored.'
+  }
+  $homeModeStateRoot = Join-Path $temporaryRoot 'home-mode-state'
+  if ((Get-DreamSkinHomeMode -StateRoot $homeModeStateRoot) -cne 'classic') {
+    throw 'The default home style must preserve the v1.5.9 title and suggestion cards.'
+  }
+  $null = Set-DreamSkinHomeMode -Mode clean -StateRoot $homeModeStateRoot
+  if ((Get-DreamSkinHomeMode -StateRoot $homeModeStateRoot) -cne 'clean') {
+    throw 'The v1.5.8 clean home style was not persisted.'
+  }
+  $null = Set-DreamSkinHomeMode -Mode classic -StateRoot $homeModeStateRoot
+  if ((Get-DreamSkinHomeMode -StateRoot $homeModeStateRoot) -cne 'classic') {
+    throw 'The v1.5.9 home style was not restored.'
+  }
   $runtimeSourceName = 'runtime source ' + (-join @([char]0x6D4B, [char]0x8BD5))
   $runtimeSourceRoot = Join-Path $temporaryRoot $runtimeSourceName
   $runtimeStateRoot = Join-Path $temporaryRoot 'runtime-state'
@@ -1032,6 +1056,7 @@ try {
   Copy-Item -LiteralPath (Join-Path $Root 'scripts\image-metadata.mjs') -Destination $releaseFixtureScripts -Force
   Copy-Item -LiteralPath (Join-Path $Root 'scripts\injector.mjs') -Destination $releaseFixtureScripts -Force
   Copy-Item -LiteralPath (Join-Path $Root 'scripts\install-dream-skin.ps1') -Destination $releaseFixtureScripts -Force
+  Copy-Item -LiteralPath (Join-Path $Root 'scripts\login-dream-skin.ps1') -Destination $releaseFixtureScripts -Force
   Copy-Item -LiteralPath (Join-Path $Root 'scripts\restore-dream-skin.ps1') -Destination $releaseFixtureScripts -Force
   Copy-Item -LiteralPath (Join-Path $Root 'scripts\start-dream-skin.ps1') -Destination $releaseFixtureScripts -Force
   Copy-Item -LiteralPath (Join-Path $Root 'scripts\theme-windows.ps1') -Destination $releaseFixtureScripts -Force
@@ -1141,9 +1166,25 @@ try {
     'background-position: var(--ds-art-position)',
     'html[data-dream-skin="active"]',
     'main.main-surface:has([role="main"])',
-    'main.main-surface:not(:has([role="main"]))'
+    'main.main-surface:not(:has([role="main"]))',
+    '> div:first-child:has(> .home-banners) + div',
+    '[role="main"]:has([data-feature="game-source"]) [data-feature="game-source"]',
+    '[role="main"]:has([data-feature="game-source"]) [data-home-ambient-suggestions]',
+    '[role="main"]:has([data-feature="game-source"]) .group\/home-suggestions',
+    '[data-dream-home-mode="clean"]',
+    'display: none !important',
+    'width: min(980px, 100%)'
   )) {
     if (-not $css.Contains($requiredCss)) { throw "Windows immersive CSS is missing: $requiredCss" }
+  }
+  foreach ($removedDecoration in @(
+    'content: var(--dream-skin-brand-subtitle',
+    'content: var(--dream-skin-status',
+    'content: var(--dream-skin-quote'
+  )) {
+    if ($css.Contains($removedDecoration)) {
+      throw "Redundant decorative chrome is still rendered: $removedDecoration"
+    }
   }
   if ($css.Contains('home-suggestion-list-item') -or
     $css.Contains('.dream-skin-home') -or $css.Contains('.dream-home') -or
@@ -1210,9 +1251,30 @@ try {
     -not $traySource.Contains('Get-DreamSkinSavedThemes -StateRoot $StateRoot -SkipImageMetadata')) {
     throw 'Tray menu metadata enumeration still performs full image parsing on every open.'
   }
-  foreach ($requiredReleaseAction in @('check-update.ps1', '检查更新', '打开 DreamSkin.cc', '登录时启动')) {
+  foreach ($requiredReleaseAction in @(
+    'check-update.ps1', '检查更新', '打开 DreamSkin.cc', '菜单背景',
+    '左侧连续背景', '整条菜单栏背景', '首页样式',
+    '简洁首页', '标题与建议卡', '登录时启动皮肤和 Codex'
+  )) {
     if (-not $traySource.Contains($requiredReleaseAction)) {
       throw "Tray release action is missing: $requiredReleaseAction"
+    }
+  }
+  if (-not $traySource.Contains('login-dream-skin.ps1') -or
+    $traySource.Contains('File `"$PSScriptRoot\tray-dream-skin.ps1`"')) {
+    throw 'Tray login startup still creates a tray-only shortcut instead of a complete Dream Skin session.'
+  }
+  $loginSource = Read-DreamSkinUtf8File -Path (Join-Path $Root 'scripts\login-dream-skin.ps1')
+  foreach ($requiredLoginToken in @(
+    'Test-DreamSkinTrayActive',
+    'tray-dream-skin.ps1',
+    'start-dream-skin.ps1',
+    'Test-DreamSkinPaused',
+    '-PromptRestart',
+    '-RequireUnpaused'
+  )) {
+    if (-not $loginSource.Contains($requiredLoginToken)) {
+      throw "Login startup orchestration is missing: $requiredLoginToken"
     }
   }
   $trayTokens = $null
@@ -1316,7 +1378,7 @@ try {
     }
   }
   foreach ($forbiddenRendererBehavior in @(
-    'getBoundingClientRect', 'ResizeObserver',
+    'getBoundingClientRect',
     'classList.add', 'classList.remove', 'classList.toggle',
     'syncRouteState', 'samplingNativeShell', 'dream-home-utility'
   )) {
@@ -1410,6 +1472,9 @@ try {
   $windowReadinessTest = Invoke-DreamSkinNative -FilePath $node.Path -ArgumentList @(
     (Join-Path $PSScriptRoot 'injector-window-readiness.test.mjs'))
   if ($windowReadinessTest.ExitCode -ne 0) { throw 'Injector native-window readiness regression test failed.' }
+  $chromeModePayloadTest = Invoke-DreamSkinNative -FilePath $node.Path -ArgumentList @(
+    '--test', (Join-Path $PSScriptRoot 'chrome-mode-payload.test.mjs'))
+  if ($chromeModePayloadTest.ExitCode -ne 0) { throw 'Chrome mode payload regression test failed.' }
   $imageMetadataTest = Invoke-DreamSkinNative -FilePath $node.Path -ArgumentList @(
     (Join-Path $PSScriptRoot 'image-metadata.test.mjs'))
   if ($imageMetadataTest.ExitCode -ne 0) { throw 'Image metadata regression test failed.' }

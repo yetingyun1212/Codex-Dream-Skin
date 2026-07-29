@@ -1,5 +1,11 @@
 # Codex Dream Skin
 
+当前 fork 版本为 `v1.6.0`，基于上游 `v1.5.6` 继续维护 Windows 兼容性：
+
+- Windows PowerShell 5.1 托盘菜单兼容修复（现已被上游吸收）。
+- 左侧栏与菜单栏左段采用连续的深色背景块；首页右侧保持无遮罩，对话页菜单栏右段与主窗口遮罩连续。
+- 适配 Codex 26.721+ 首页结构，收紧首页布局并移除三个多余的装饰文字。
+
 <p align="center">
   <strong>中文</strong> · <a href="./README.en.md">English</a>
 </p>
@@ -206,6 +212,8 @@ macOS 菜单栏和 Windows 托盘都有「主题库 Gallery」和「在线 Studi
 |------|------|------|
 | Apple Silicon / Intel Mac | [`macos/`](./macos/) | 双击 `Install Codex Dream Skin.command` |
 | Windows | [`windows/`](./windows/) | `scripts/install-dream-skin.ps1` → `start-dream-skin.ps1` |
+
+Windows 用户请先阅读 [`windows/README.md`](./windows/README.md)。安装脚本运行时必须完全退出 Codex；源码更新后也需要退出托盘和 Codex，再重新运行安装器，已保存主题和导入图片不会被删除。
 
 更细的说明：
 

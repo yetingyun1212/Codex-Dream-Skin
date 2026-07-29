@@ -6,6 +6,8 @@
 
 Codex Dream Skin 通过本机回环 CDP 给官方 Codex Windows 桌面应用加载外部主题。它保留原生侧栏、项目选择、任务内容和输入框，不修改 WindowsApps、`app.asar` 或应用签名。
 
+当前 fork 版本为 `v1.6.0`，基于上游 `v1.5.6` 继续维护。原有的 Windows PowerShell 5.1 托盘菜单兼容修复已被上游吸收；左侧栏与菜单栏左段采用随侧栏宽度同步的连续深色背景块：首页右侧保持无遮罩，对话页菜单栏右段与主窗口遮罩连续，并适配 Codex 26.721+ 首页结构。v1.6.0 可在托盘中切换 v1.5.8 简洁首页与 v1.5.9 标题、玻璃建议卡首页。
+
 ## 运行要求
 
 - Windows 10 或更高版本（x64；安装器声明 Windows 10 为最低版本）。
@@ -52,12 +54,17 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\install-
 ## 启动与验证
 
 推荐从 `Codex Dream Skin` 快捷方式启动。它发现 Codex 已经运行时会先询问是否重启。
+托盘菜单中的“登录时启动皮肤和 Codex”是显式选择：登录 Windows 后会同时启动托盘与带 CDP 的 Codex 皮肤会话；如果此前选择了“暂停皮肤”，登录时只启动托盘，不会清除暂停状态。
+普通 Codex 快捷方式本身不会携带本项目需要的 CDP 参数。启用上述登录启动后，普通快捷方式通常只会唤起已在运行的皮肤会话；未启用时仍应使用 `Codex Dream Skin` 快捷方式。
+托盘的“菜单背景”可在“左侧连续背景”和“整条菜单栏背景”之间切换；“左侧连续背景”在首页保持右侧透明、进入对话后让右段延续主窗口遮罩。选择会保存在本机，并立即重新应用当前主题。
 
 命令行启动：
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\start-dream-skin.ps1 -PromptRestart
 ```
+
+输出 `Codex Dream Skin is active on verified loopback port ...` 表示注入器已经连接。以后建议使用安装器创建的 `Codex Dream Skin` 快捷方式启动，不要直接从普通 Codex 快捷方式启动主题会话。
 
 启动后运行验证脚本：
 
@@ -78,7 +85,7 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\verify-d
 
 ## 更换和保存主题
 
-打开 `Codex Dream Skin - Tray` 后可以：
+从开始菜单打开 `Codex Dream Skin - Tray`，在系统托盘右键图标后可以：
 
 - 更换 PNG、JPEG 或 WebP 背景图。
 - 导入普通 `.zip` 主题包到“已保存主题”（不支持 `.dreamskin`）。
@@ -106,6 +113,15 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\verify-d
 也可从托盘选择“打开主题文件夹”，手动把已解压、且直接包含 `theme.json`、`theme.css` 与背景图的完整目录移动到
 `%LOCALAPPDATA%\CodexDreamSkin\themes\`。重新打开托盘菜单后即可看到；不要再套一层目录。手动目录
 不会经过 ZIP 导入器的归档校验，请只移动可信内容。
+
+推荐使用 `16:9` 横图，例如 `1672 × 941`、`1920 × 1080` 或 `2560 × 1440`。程序把宽高比不低于 `1.75` 的图片作为整窗宽屏背景；比例低于 `1.75` 的图片会进入首页横幅布局，并由 `background-size: cover` 裁切，因此可能只看到图片中间的一部分。
+
+自定义主题的常用流程：
+
+1. 右键托盘图标，选择「更换背景图」。
+2. 选择纯背景 PNG、JPEG 或 WebP。
+3. 确认显示效果后选择「保存当前主题」。
+4. 输入名称；以后从「已保存主题」直接切换。
 
 ## 恢复与卸载快捷方式
 

@@ -68,8 +68,59 @@ function Get-DreamSkinRuntimeEnginePaths {
     Start = Join-Path $scripts 'start-dream-skin.ps1'
     Restore = Join-Path $scripts 'restore-dream-skin.ps1'
     Tray = Join-Path $scripts 'tray-dream-skin.ps1'
+    Login = Join-Path $scripts 'login-dream-skin.ps1'
     CheckUpdate = Join-Path $scripts 'check-update.ps1'
   }
+}
+
+function Get-DreamSkinChromeMode {
+  param([string]$StateRoot = (Join-Path $env:LOCALAPPDATA 'CodexDreamSkin'))
+  $path = Join-Path ([System.IO.Path]::GetFullPath($StateRoot)) 'chrome-mode'
+  if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { return 'left' }
+  try {
+    $bytes = [System.IO.File]::ReadAllBytes($path)
+    if ($bytes.Length -lt 1 -or $bytes.Length -gt 16) { return 'left' }
+    $value = (ConvertFrom-DreamSkinUtf8Bytes -Bytes $bytes -Path $path).Trim().ToLowerInvariant()
+    if ($value -eq 'full') { return 'full' }
+  } catch {}
+  return 'left'
+}
+
+function Set-DreamSkinChromeMode {
+  param(
+    [Parameter(Mandatory = $true)][ValidateSet('left', 'full')][string]$Mode,
+    [string]$StateRoot = (Join-Path $env:LOCALAPPDATA 'CodexDreamSkin')
+  )
+  $fullStateRoot = [System.IO.Path]::GetFullPath($StateRoot)
+  [System.IO.Directory]::CreateDirectory($fullStateRoot) | Out-Null
+  Write-DreamSkinUtf8FileAtomically -Path (Join-Path $fullStateRoot 'chrome-mode') `
+    -Content "$Mode`r`n"
+  return $Mode
+}
+
+function Get-DreamSkinHomeMode {
+  param([string]$StateRoot = (Join-Path $env:LOCALAPPDATA 'CodexDreamSkin'))
+  $path = Join-Path ([System.IO.Path]::GetFullPath($StateRoot)) 'home-mode'
+  if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { return 'classic' }
+  try {
+    $bytes = [System.IO.File]::ReadAllBytes($path)
+    if ($bytes.Length -lt 1 -or $bytes.Length -gt 16) { return 'classic' }
+    $value = (ConvertFrom-DreamSkinUtf8Bytes -Bytes $bytes -Path $path).Trim().ToLowerInvariant()
+    if ($value -eq 'clean') { return 'clean' }
+  } catch {}
+  return 'classic'
+}
+
+function Set-DreamSkinHomeMode {
+  param(
+    [Parameter(Mandatory = $true)][ValidateSet('clean', 'classic')][string]$Mode,
+    [string]$StateRoot = (Join-Path $env:LOCALAPPDATA 'CodexDreamSkin')
+  )
+  $fullStateRoot = [System.IO.Path]::GetFullPath($StateRoot)
+  [System.IO.Directory]::CreateDirectory($fullStateRoot) | Out-Null
+  Write-DreamSkinUtf8FileAtomically -Path (Join-Path $fullStateRoot 'home-mode') `
+    -Content "$Mode`r`n"
+  return $Mode
 }
 
 function Test-DreamSkinTrayActive {
@@ -200,6 +251,7 @@ function Install-DreamSkinRuntimeEngine {
     'scripts\image-metadata.mjs',
     'scripts\injector.mjs',
     'scripts\install-dream-skin.ps1',
+    'scripts\login-dream-skin.ps1',
     'scripts\restore-dream-skin.ps1',
     'scripts\start-dream-skin.ps1',
     'scripts\theme-windows.ps1',
